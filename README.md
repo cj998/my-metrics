@@ -44,7 +44,12 @@ python -m http.server 8001 --bind 127.0.0.1
 | `satisfaction` | 완료 회차 1번의 만족도 응답 (응답한 것만) | 9,281 |
 | `inquiries` | 고객사 담당자의 고객센터 문의 1건 | 8,587 |
 
-날짜 컬럼은 문자열(`'YYYY-MM-DD'`)이라 SQL에서 `CAST(col AS DATE)` 로 바꿔 비교합니다.
+parquet 의 날짜 컬럼은 DATE 타입입니다. 정의서 SQL은 DuckDB 문법(`DATE '…'`, `CAST(… AS DATE)`)으로 씁니다.
+
+### SQLite 사본 `my_data.db`
+
+`python tools/build_my_db.py` 로 data/*.parquet 에서 SQLite DB를 만듭니다(기본 키 · 외래 키 · CHECK 포함, 끝에 원본 행 수 · DB 행 수 · 외래 키 어긴 행 수 표). 앱은 이 DB를 쓰지 않고 계속 parquet 를 읽으며, DB 파일은 git · Vercel 에 올리지 않습니다.
+SQLite 에서는 날짜가 `'YYYY-MM-DD'` 텍스트라서 `DATE '…'` 와 `CAST(… AS DATE)` 를 빼고 돌려야 합니다. 카드의 «SQL 보기»가 [DuckDB]용과 [SQLite]용을 나란히 보여 줍니다.
 
 ## 정의서 한 장의 모양
 

@@ -7,3 +7,5 @@ telco.db
 telco.db.building
 data/company.db
 data/company_indexes.sql
+my_data.db
+my_data.db.building

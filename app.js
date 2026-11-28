@@ -55,6 +55,16 @@ function monthParts(m) {
   const [y, mo] = m.split("-").map(Number);
   return { start: `${m}-01`, end: new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10) };
 }
+// «SQL 보기»에만 쓰는 SQLite용 변환. 정의서 SQL(DuckDB)을 실행하는 데는 쓰지 않는다.
+// SQLite 에는 날짜 타입이 없어 my_data.db 의 날짜는 'YYYY-MM-DD' 텍스트다. 그래서
+//   DATE '…'        → '…'      (SQLite 에는 날짜 리터럴 문법이 없다)
+//   CAST(x AS DATE) → x        (SQLite 에서는 정수 연도가 되어 비교가 틀어진다)
+function toSqlite(sql) {
+  return String(sql)
+    .replace(/CAST\(\s*([\w.]+)\s+AS\s+DATE\s*\)/gi, "$1")
+    .replace(/\bDATE\s+('[^']*')/gi, "$1");
+}
+
 function fill(sql, m) {
   const { start, end } = monthParts(m);
   return String(sql).replaceAll("{month_start}", start).replaceAll("{month_end}", end).replaceAll("{month}", m);
@@ -247,9 +257,13 @@ function cardHtml(m) {
     ...Object.values(m.inputs || {}).map(id => `<span class="chip mt">${esc(S.byId[id]?.name || id)}</span>`)].join("") || `<span class="muted small">출처가 적혀 있지 않다</span>`;
   const used = S.metrics.filter(o => Object.values(o.inputs || {}).includes(m.id)).map(o => `<span class="chip mt">${esc(o.name)}</span>`).join("");
 
+  const twoSql = sql => `<div class="sql2">
+      <div><p class="dialect">[DuckDB]용 — 앱이 data/*.parquet 에 실제로 돌리는 SQL</p><pre>${esc(sql || "")}</pre></div>
+      <div><p class="dialect">[SQLite]용 — my_data.db 에 돌릴 때 (날짜 리터럴 · CAST AS DATE 를 뺀 자동 변환)</p><pre>${esc(toSqlite(sql || ""))}</pre></div>
+    </div>`;
   const sqls = m.kind === "derived" ? "" : `<details class="sql"><summary>SQL 보기 — 모든 숫자 옆에 SQL이 있습니다</summary>
-      <p class="label">채택한 정의</p><pre>${esc(m.sql || "")}</pre>
-      ${(m.rejected || []).map(r => `<p class="label">버린 정의 — ${esc(r.name)}</p><pre>${esc(r.sql || "")}</pre>`).join("")}</details>`;
+      <p class="label">채택한 정의</p>${twoSql(m.sql)}
+      ${(m.rejected || []).map(r => `<p class="label">버린 정의 — ${esc(r.name)}</p>${twoSql(r.sql)}`).join("")}</details>`;
 
   return `<details class="mcard" data-id="${esc(m.id)}">
     <summary>

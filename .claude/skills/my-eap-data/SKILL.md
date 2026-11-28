@@ -21,7 +21,8 @@ description: "EAP(임직원 심리상담 지원) 운영 데이터 분석 컨텍�
 
 - 조회 경로: MCP 서버 `edata9-data` 의 `query` 도구(읽기 전용 SELECT/WITH 한 문장, 앞 20행), 또는 `tools/check_metrics.py` (정의서 재계산).
 - 테이블 이름 = 파일 이름 (`requests`, `clients` …). 각 parquet 이 같은 이름의 view 로 걸린다.
-- **날짜 컬럼은 문자열(`'YYYY-MM-DD'`)이다.** 비교 전에 반드시 `CAST(col AS DATE)`.
+- **parquet 의 날짜 컬럼은 DATE 타입이다** (문자열 아님). 정의서 SQL 의 `CAST(col AS DATE)` 는 해가 없지만 필요하지도 않다.
+- SQLite 사본 `my_data.db`(`python tools/build_my_db.py` 로 생성)에서는 날짜가 `'YYYY-MM-DD'` TEXT 다. 거기서는 `DATE '…'` 리터럴이 문법 오류이고, `CAST(x AS DATE)` 는 정수 연도(2025)가 되어 조용히 틀린다 → 둘 다 빼고 문자열로 비교한다. 앱 «SQL 보기»의 [SQLite]용 칸이 이 변환을 보여 준다.
 - 정의서 SQL 은 `{month}` · `{month_start}` · `{month_end}` 자리표시자를 쓰고, `numerator`(와 `denominator`) 열을 돌려줘야 한다. `scale` 기본 100.
 - 쓰기 명령(insert · update · create · set · load 등)은 검사에서 막힌다 — 문자열 밖에 이 단어가 들어가지 않게 한다.
 
@@ -145,14 +146,14 @@ SELECT
 - 계약기간 밖 신청 포함
 - 특강 제외 (심리상담 · 심리검사만)
 - 고객사별 이용률의 단순평균
-- clients 를 신청에 바로 조인해 임직원 수를 더함 — 2025-12 에 분모가 42,991 → 194,050 으로 부풀어 값 0.108
+- clients 를 신청에 바로 조인해 임직원 수를 더함 — 2025-12 에 분모가 42,991 → 215,139 로 부풀어 값 0.110
 
 ---
 
 ## 흔한 실수
 
 - **clients 를 requests 에 바로 조인해 `SUM(employee_count)`** → 임직원 수가 신청 건수만큼 반복 합산된다. 분모는 반드시 `clients` 에서 따로(고객사당 한 행) 구한다.
-- **날짜를 문자열로 비교** → `CAST(... AS DATE)` 를 쓴다.
+- **DuckDB SQL 을 SQLite(`my_data.db`)에 그대로 붙여 넣기** → `CAST(x AS DATE)` 가 정수 연도가 되어 값이 틀어진다. `DATE '…'` 와 `CAST … AS DATE` 를 뺀다.
 - **2025-12 의 회차 기반 값** → 12월 신청 110건은 아직 회차가 없다(데이터가 12/31 에서 끊김). 대기일 같은 지표는 마지막 달이 낮게 나온다.
 - **데이터 사전과 다른 점**:
   - "기타 지역 신청은 서울 상담사가 맡는다"고 적혀 있지만, 실제로는 기타 지역 상담사(6명)가 맡았다.

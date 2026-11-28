@@ -14,3 +14,9 @@ telco.db.building
 csv/
 data/company.db
 data/company_indexes.sql
+
+.vercel
+
+# SQLite 사본 (tools/build_my_db.py 로 다시 만든다)
+my_data.db
+my_data.db.building

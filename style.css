@@ -64,6 +64,9 @@ td.empty { color: var(--bad); background: var(--bad-soft); }
 .chip.mt { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
 .label { font-size: 12px; font-weight: 700; color: var(--dim); margin: 12px 0 4px; }
 details.sql { margin-top: 14px; }
+.sql2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+.sql2 > div { min-width: 0; }
+.dialect { font-size: 11.5px; font-weight: 700; color: var(--dim); margin: 0 0 4px; }
 details.sql > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent); }
 pre { background: #14171c; color: #e6e9ef; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; margin: 0; white-space: pre-wrap; word-break: break-word; }
 

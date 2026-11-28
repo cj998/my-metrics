@@ -1,4 +1,4 @@
 {
-  "top": ["utilization"],
-  "trend": ["utilization"]
+  "top": ["utilization", "wait_days", "satisfaction", "satisfaction_response_rate", "no_show_rate"],
+  "trend": ["utilization", "wait_days", "satisfaction", "satisfaction_response_rate", "no_show_rate"]
 }

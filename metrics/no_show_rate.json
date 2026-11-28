@@ -1,0 +1,57 @@
+{
+  "id": "no_show_rate",
+  "name": "노쇼율",
+  "purpose": "총 신청 건 가운데 노쇼가 난 건이 얼마나 되는지 — 기준월에 회차가 있었던 신청 중, 노쇼 회차가 한 번이라도 있는 신청의 비율",
+  "kind": "base",
+  "unit": "%",
+  "decimals": 1,
+  "scale": 100,
+  "elements": {
+    "numerator": "기준월 회차 중 status = '노쇼' 인 회차가 하나 이상 있는 신청 수 (신청마다 한 번만)",
+    "denominator": "기준월에 회차가 하나 이상 있는 신청 수 (신청마다 한 번만, 완료 · 노쇼 · 취소 상관없이)",
+    "period": "기준월 1일 ~ 말일(양 끝 포함). 회차 날짜(appointments.appt_date)로 월을 정한다. 회차가 여러 달에 걸친 신청은 회차가 있는 달마다 따로 센다",
+    "filter": "서비스 종류로는 거르지 않는다 (심리상담 · 심리검사 · 특강 모두)",
+    "exclusion": "고객사의 계약기간 밖에 들어온 신청, 기준월에 회차가 없는 신청",
+    "min_sample": {
+      "value": 2,
+      "applies_to": "denominator",
+      "reason": "분모가 1 이하이면 값을 버린다(숨긴다) — 2026-11-28 사용자 결정. 화면은 분모가 value 미만일 때 숨기므로 value 는 2"
+    }
+  },
+  "sql": "WITH month_appts AS (\n  SELECT a.request_id, a.status\n  FROM appointments a\n  JOIN requests r ON r.request_id = a.request_id\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(a.appt_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n)\nSELECT\n  COUNT(DISTINCT CASE WHEN status = '노쇼' THEN request_id END) AS numerator,\n  COUNT(DISTINCT request_id) AS denominator\nFROM month_appts",
+  "sources": [
+    "appointments.request_id",
+    "appointments.appt_date",
+    "appointments.status",
+    "requests.request_id",
+    "requests.request_date",
+    "requests.client_id",
+    "clients.client_id",
+    "clients.contract_start",
+    "clients.contract_end"
+  ],
+  "rejected": [
+    {
+      "name": "회차 단위 · 분모 완료 + 노쇼 (취소 제외)",
+      "sql": "WITH month_appts AS (\n  SELECT a.request_id, a.status\n  FROM appointments a\n  JOIN requests r ON r.request_id = a.request_id\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(a.appt_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n)\nSELECT\n  SUM(CASE WHEN status = '노쇼' THEN 1 ELSE 0 END) AS numerator,\n  SUM(CASE WHEN status IN ('완료', '노쇼') THEN 1 ELSE 0 END) AS denominator\nFROM month_appts",
+      "reason": "노쇼율은 총 신청 건에서 확인하는 것이 목적이다 (2026-11-28 사용자 결정, 한때 이 정의를 골랐다가 신청 단위로 되돌림)"
+    },
+    {
+      "name": "회차 단위 · 분모 전체 회차 (취소 포함)",
+      "sql": "WITH month_appts AS (\n  SELECT a.request_id, a.status\n  FROM appointments a\n  JOIN requests r ON r.request_id = a.request_id\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(a.appt_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n)\nSELECT\n  SUM(CASE WHEN status = '노쇼' THEN 1 ELSE 0 END) AS numerator,\n  COUNT(*) AS denominator\nFROM month_appts",
+      "reason": "노쇼율은 총 신청 건에서 확인하는 것이 목적이다 (2026-11-28 사용자 결정)"
+    },
+    {
+      "name": "계약기간 밖 신청 포함",
+      "reason": "계약기간 밖에 들어온 신청은 계약 성과가 아니므로 뺀다 — 이용률(utilization)과 같은 규칙, 2026-11-28 사용자 결정",
+      "sql": "WITH month_appts AS (\n  SELECT a.request_id, a.status\n  FROM appointments a\n  JOIN requests r ON r.request_id = a.request_id\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(a.appt_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n)\nSELECT\n  COUNT(DISTINCT CASE WHEN status = '노쇼' THEN request_id END) AS numerator,\n  COUNT(DISTINCT request_id) AS denominator\nFROM month_appts"
+    },
+    {
+      "name": "특강 제외 (심리상담 · 심리검사만)",
+      "reason": "이 시스템은 특강도 EAP 서비스로 포함해야 한다 — 이용률(utilization)과 같은 규칙, 2026-11-28 사용자 결정",
+      "sql": "WITH month_appts AS (\n  SELECT a.request_id, a.status\n  FROM appointments a\n  JOIN requests r ON r.request_id = a.request_id\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(a.appt_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n    AND r.service_type IN ('심리상담', '심리검사')\n)\nSELECT\n  COUNT(DISTINCT CASE WHEN status = '노쇼' THEN request_id END) AS numerator,\n  COUNT(DISTINCT request_id) AS denominator\nFROM month_appts"
+    }
+  ],
+  "unanswerable": "몇 명이 노쇼했는지(사람 수)는 답할 수 없다 — 임직원 식별자가 없다. 노쇼 이유, 취소가 언제 되었는지(당일 취소인지)도 데이터에 없다.",
+  "decision": "2026-11-28 사용자 결정 — 신청 단위(총 신청 건에서 확인이 목적), 회차 날짜의 달 기준, 분모 1 이하는 버림. 특강 포함 · 계약기간 밖 신청 제외는 이용률과 같게. 같은 날 오전에는 «노쇼율을 만들지 않는다»고 했다가 만들기로 바꿨고, 신청 단위 → 회차 단위 · 완료 + 노쇼 분모 → 다시 신청 단위로 정함"
+}

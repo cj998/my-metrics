@@ -1,3 +1,7 @@
 [
-  "utilization.json"
+  "utilization.json",
+  "wait_days.json",
+  "satisfaction.json",
+  "satisfaction_response_rate.json",
+  "no_show_rate.json"
 ]

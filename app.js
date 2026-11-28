@@ -59,9 +59,12 @@ function monthParts(m) {
 // SQLite 에는 날짜 타입이 없어 my_data.db 의 날짜는 'YYYY-MM-DD' 텍스트다. 그래서
 //   DATE '…'        → '…'      (SQLite 에는 날짜 리터럴 문법이 없다)
 //   CAST(x AS DATE) → x        (SQLite 에서는 정수 연도가 되어 비교가 틀어진다)
+//   DATE_DIFF('day', a, b) → CAST(julianday(b) - julianday(a) AS INTEGER)
+//                              (SQLite 에는 DATE_DIFF 가 없고, 날짜 텍스트끼리 빼면 0 이 된다)
 function toSqlite(sql) {
   return String(sql)
     .replace(/CAST\(\s*([\w.]+)\s+AS\s+DATE\s*\)/gi, "$1")
+    .replace(/DATE_DIFF\(\s*'day'\s*,\s*([\w.]+)\s*,\s*([\w.]+)\s*\)/gi, "CAST(julianday($2) - julianday($1) AS INTEGER)")
     .replace(/\bDATE\s+('[^']*')/gi, "$1");
 }
 
@@ -259,7 +262,7 @@ function cardHtml(m) {
 
   const twoSql = sql => `<div class="sql2">
       <div><p class="dialect">[DuckDB]용 — 앱이 data/*.parquet 에 실제로 돌리는 SQL</p><pre>${esc(sql || "")}</pre></div>
-      <div><p class="dialect">[SQLite]용 — my_data.db 에 돌릴 때 (날짜 리터럴 · CAST AS DATE 를 뺀 자동 변환)</p><pre>${esc(toSqlite(sql || ""))}</pre></div>
+      <div><p class="dialect">[SQLite]용 — my_data.db 에 돌릴 때 (날짜 리터럴 · CAST AS DATE · DATE_DIFF 를 바꾼 자동 변환)</p><pre>${esc(toSqlite(sql || ""))}</pre></div>
     </div>`;
   const sqls = m.kind === "derived" ? "" : `<details class="sql"><summary>SQL 보기 — 모든 숫자 옆에 SQL이 있습니다</summary>
       <p class="label">채택한 정의</p>${twoSql(m.sql)}

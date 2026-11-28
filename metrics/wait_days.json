@@ -1,0 +1,62 @@
+{
+  "id": "wait_days",
+  "name": "대기일",
+  "purpose": "임직원이 서비스를 신청하고 처음으로 상담 · 검사 · 특강을 실제로 받기(첫 완료 회차)까지 평균 며칠을 기다리는지",
+  "kind": "base",
+  "unit": "일",
+  "decimals": 2,
+  "scale": 1,
+  "elements": {
+    "numerator": "기준월에 들어온 신청마다 (첫 완료 회차 날짜 − 신청일) 일수를 더한 합. 첫 완료 회차는 status = '완료' 인 회차 중 가장 이른 날짜다. 노쇼 · 취소 회차는 대기를 끝내지 않는다",
+    "denominator": "완료 회차가 하나 이상 있는 기준월 신청 건수 (신청당 한 번)",
+    "period": "기준월 1일 ~ 말일(양 끝 포함). 신청한 달(requests.request_date)로 월을 정한다. 첫 완료 회차가 다음 달에 있어도 신청한 달의 값에 들어간다",
+    "filter": "서비스 종류로는 거르지 않는다 (심리상담 · 심리검사 · 특강 모두)",
+    "exclusion": "고객사의 계약기간 밖에 들어온 신청, 완료 회차가 아직 하나도 없는 신청(회차가 없거나 노쇼 · 취소뿐 — 대기일을 계산할 수 없음)",
+    "min_sample": {
+      "value": 2,
+      "applies_to": "denominator",
+      "reason": "분모가 1 이하이면 값을 버린다(숨긴다) — 2026-11-28 사용자 결정. 화면은 분모가 value 미만일 때 숨기므로 value 는 2"
+    }
+  },
+  "sql": "WITH req AS (\n  SELECT r.request_id, r.request_date\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n),\nfirst_appt AS (\n  SELECT a.request_id, MIN(a.appt_date) AS appt_date\n  FROM appointments a\n  WHERE a.status = '완료'\n  GROUP BY a.request_id\n)\nSELECT\n  COALESCE(SUM(DATE_DIFF('day', q.request_date, f.appt_date)), 0) AS numerator,\n  COUNT(*) AS denominator\nFROM req q\nJOIN first_appt f ON f.request_id = q.request_id",
+  "sources": [
+    "requests.request_id",
+    "requests.request_date",
+    "requests.client_id",
+    "appointments.request_id",
+    "appointments.status",
+    "appointments.appt_date",
+    "clients.client_id",
+    "clients.contract_start",
+    "clients.contract_end"
+  ],
+  "rejected": [
+    {
+      "name": "1회차 날짜까지 (완료 · 노쇼 · 취소 상관없이)",
+      "sql": "WITH req AS (\n  SELECT r.request_id, r.request_date\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n),\nfirst_appt AS (\n  SELECT a.request_id, a.appt_date\n  FROM appointments a\n  WHERE a.session_no = 1\n)\nSELECT\n  COALESCE(SUM(DATE_DIFF('day', q.request_date, f.appt_date)), 0) AS numerator,\n  COUNT(*) AS denominator\nFROM req q\nJOIN first_appt f ON f.request_id = q.request_id",
+      "reason": "대기일은 완료 회차가 기준이다 (2026-11-28 사용자 결정, 처음엔 이 정의를 골랐다가 바꿈)"
+    },
+    {
+      "name": "첫 완료 회차가 있었던 달 기준",
+      "reason": "대기일은 클라이언트 요청(신청)에 대한 완료 기준으로 센다 — 신청한 달에 넣는다 (2026-11-28 사용자 결정)",
+      "sql": "WITH req AS (\n  SELECT r.request_id, r.request_date\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n),\nfirst_appt AS (\n  SELECT a.request_id, MIN(a.appt_date) AS appt_date\n  FROM appointments a\n  WHERE a.status = '완료'\n  GROUP BY a.request_id\n)\nSELECT\n  COALESCE(SUM(DATE_DIFF('day', q.request_date, f.appt_date)), 0) AS numerator,\n  COUNT(*) AS denominator\nFROM req q\nJOIN first_appt f ON f.request_id = q.request_id\nWHERE CAST(f.appt_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'"
+    },
+    {
+      "name": "중앙값",
+      "reason": "중앙값은 이상치 확인용이라서 지표에는 평균을 쓴다 (2026-11-28 사용자 결정)",
+      "sql": "WITH req AS (\n  SELECT r.request_id, r.request_date\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n),\nfirst_appt AS (\n  SELECT a.request_id, MIN(a.appt_date) AS appt_date\n  FROM appointments a\n  WHERE a.status = '완료'\n  GROUP BY a.request_id\n),\nd AS (\n  SELECT DATE_DIFF('day', q.request_date, f.appt_date) AS days\n  FROM req q\n  JOIN first_appt f ON f.request_id = q.request_id\n),\no AS (\n  SELECT days, ROW_NUMBER() OVER (ORDER BY days) AS rn, COUNT(*) OVER () AS n FROM d\n)\nSELECT AVG(days) AS numerator FROM o WHERE rn * 2 IN (n, n + 1, n + 2)"
+    },
+    {
+      "name": "계약기간 밖 신청 포함",
+      "reason": "계약기간 밖에 들어온 신청은 계약 성과가 아니므로 뺀다 — 이용률(utilization)과 같은 규칙, 2026-11-28 사용자 결정",
+      "sql": "WITH req AS (\n  SELECT r.request_id, r.request_date\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n),\nfirst_appt AS (\n  SELECT a.request_id, MIN(a.appt_date) AS appt_date\n  FROM appointments a\n  WHERE a.status = '완료'\n  GROUP BY a.request_id\n)\nSELECT\n  COALESCE(SUM(DATE_DIFF('day', q.request_date, f.appt_date)), 0) AS numerator,\n  COUNT(*) AS denominator\nFROM req q\nJOIN first_appt f ON f.request_id = q.request_id"
+    },
+    {
+      "name": "특강 제외 (심리상담 · 심리검사만)",
+      "reason": "이 시스템은 특강도 EAP 서비스로 포함해야 한다 — 이용률(utilization)과 같은 규칙, 2026-11-28 사용자 결정",
+      "sql": "WITH req AS (\n  SELECT r.request_id, r.request_date\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n    AND r.service_type IN ('심리상담', '심리검사')\n),\nfirst_appt AS (\n  SELECT a.request_id, MIN(a.appt_date) AS appt_date\n  FROM appointments a\n  WHERE a.status = '완료'\n  GROUP BY a.request_id\n)\nSELECT\n  COALESCE(SUM(DATE_DIFF('day', q.request_date, f.appt_date)), 0) AS numerator,\n  COUNT(*) AS denominator\nFROM req q\nJOIN first_appt f ON f.request_id = q.request_id"
+    }
+  ],
+  "unanswerable": "아직 완료 회차가 없는 신청이 얼마나 기다리고 있는지는 답할 수 없다 — 그런 신청은 빠진다. 데이터가 2025-12-31 에서 끝나 12월 신청 중 회차가 없거나 노쇼 · 취소만 있는 건이 빠지므로, 마지막 달 값은 오래 기다리는 건이 덜 잡혀 낮게 나온다. 신청 접수 · 배정 · 일정 확정 같은 중간 단계 날짜는 없다.",
+  "decision": "2026-11-28 사용자 결정 — 신청일부터 첫 완료 회차 날짜까지(처음엔 1회차 상태 무관을 골랐다가 «완료 회차가 기준»으로 바꿈), 신청한 달 기준, 평균. 특강 포함 · 계약기간 밖 신청 제외는 이용률과 같게. 분모 1 이하는 버림. 첫 완료 회차 달 기준은 «클라이언트 요청에 대한 완료 기준»이라 버림. 중앙값은 이상치 확인용이라 평균을 씀"
+}

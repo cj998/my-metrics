@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EAP 운영 데이터 ERD</title>
+<style>
+  body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; margin: 0; padding: 32px; color: #1f2328; background: #fff; line-height: 1.6; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #59636e; font-size: 14px; margin: 0 0 24px; }
+  .diagram { border: 1px solid #d1d9e0; border-radius: 8px; padding: 16px; overflow-x: auto; text-align: center; }
+  h2 { font-size: 17px; margin: 32px 0 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid #d1d9e0; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; font-weight: 600; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  code { font-family: Consolas, monospace; font-size: 13px; background: #f6f8fa; padding: 1px 4px; border-radius: 4px; }
+  .note { color: #59636e; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>EAP 운영 데이터 ERD</h1>
+  <p class="sub">data/ 테이블 6개. 컬럼은 키와 지표 계산(이용률·대기일·노쇼율·평균 만족도·첫 응대 해결률)에 쓰는 것만 넣었습니다. 선은 실제 값이 이어지는지 조회해 확인한 관계만 그렸습니다.</p>
+
+  <div class="diagram">
+<pre class="mermaid">
+erDiagram
+  clients ||--|{ requests : "client_id"
+  clients ||--|{ inquiries : "client_id"
+  requests ||--o{ appointments : "request_id"
+  counselors ||--|{ appointments : "counselor_id"
+  appointments ||--o| satisfaction : "appt_id"
+
+  clients {
+    string client_id PK "고객사 번호"
+    int employee_count "이용률 분모"
+  }
+  counselors {
+    string counselor_id PK "상담사 번호"
+  }
+  requests {
+    string request_id PK "신청 번호"
+    string client_id FK "고객사"
+    date request_date "이용률 기간, 대기일"
+  }
+  appointments {
+    string appt_id PK "회차 번호"
+    string request_id FK "신청"
+    string counselor_id FK "상담사"
+    date appt_date "대기일"
+    int session_no "대기일 (1회차)"
+    string status "노쇼율"
+  }
+  satisfaction {
+    string appt_id PK,FK "회차"
+    int score "평균 만족도"
+  }
+  inquiries {
+    string inquiry_id PK "문의 번호"
+    string client_id FK "고객사"
+    int resolved_first_contact "첫 응대 해결률"
+  }
+</pre>
+  </div>
+  <p class="note">선 기호: <code>||</code> 정확히 1, <code>|{</code> 1 이상, <code>o{</code> 0 이상, <code>o|</code> 0 또는 1. 기호는 현재 데이터에서 관찰된 개수 기준입니다.</p>
+
+  <h2>테이블마다 한 행의 뜻</h2>
+  <table>
+    <thead><tr><th>테이블</th><th>한 행 =</th><th class="num">행 수</th><th>키</th></tr></thead>
+    <tbody>
+      <tr><td><code>clients</code></td><td>EAP 계약을 맺은 고객사(기업) 1곳. 임직원 수와 계약 기간을 가짐</td><td class="num">90</td><td>client_id</td></tr>
+      <tr><td><code>counselors</code></td><td>상담사 1명. 활동 지역과 전문 분야를 가짐</td><td class="num">35</td><td>counselor_id</td></tr>
+      <tr><td><code>requests</code></td><td>고객사 임직원이 낸 서비스 신청 1건(심리상담·심리검사·특강)</td><td class="num">7,420</td><td>request_id</td></tr>
+      <tr><td><code>appointments</code></td><td>신청 1건에 딸린 상담 회차 1번. 심리상담은 신청당 1~6회차, 검사·특강은 1회차</td><td class="num">18,596</td><td>appt_id</td></tr>
+      <tr><td><code>satisfaction</code></td><td>완료된 회차 1번에 대한 만족도 응답 1건(응답한 회차만 있음)</td><td class="num">9,281</td><td>appt_id</td></tr>
+      <tr><td><code>inquiries</code></td><td>고객사 담당자가 고객센터에 낸 문의 1건</td><td class="num">8,587</td><td>inquiry_id</td></tr>
+    </tbody>
+  </table>
+  <p class="note">region 컬럼(clients·counselors·requests)은 값(서울 등)이 겹치지만 어느 쪽도 유일 키가 아니어서 선을 긋지 않았습니다. 신청 지역과 상담사 지역의 관계는 appointments를 거쳐서만 이어집니다.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: "default", er: { useMaxWidth: true } });</script>
+</body>
+</html>

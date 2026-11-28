@@ -1,0 +1,59 @@
+{
+  "id": "utilization",
+  "name": "이용률",
+  "purpose": "고객사 임직원이 EAP 서비스를 얼마나 신청하는지 — 계약이 유효한 고객사의 직원 100명당 한 달 신청 건수",
+  "kind": "base",
+  "unit": "건/100명",
+  "decimals": 3,
+  "scale": 100,
+  "elements": {
+    "numerator": "기준월에 들어온 신청 건수 (requests 행 수). 심리상담 · 심리검사 · 특강을 모두 센다. 신청이 해당 고객사의 계약기간(contract_start ~ contract_end, 양 끝 포함) 안에 들어온 것만 센다",
+    "denominator": "기준월과 계약기간이 하루라도 겹치는 고객사(contract_start ≤ 월말이고 contract_end ≥ 월초)의 employee_count 합. 고객사마다 한 번만 더한다",
+    "period": "기준월 1일 ~ 말일(양 끝 포함). 신청은 requests.request_date 로 월을 정한다. 연환산하지 않고 월 값 그대로 둔다",
+    "filter": "서비스 종류로는 거르지 않는다 (심리상담 · 심리검사 · 특강 모두). 분모는 기준월에 계약이 유효한 고객사만",
+    "exclusion": "고객사의 계약기간 밖에 들어온 신청, 기준월에 계약이 유효하지 않은 고객사의 임직원",
+    "min_sample": {
+      "value": 1,
+      "applies_to": "denominator",
+      "reason": "분모(계약 유효 고객사의 임직원 합)가 0 이하이면 0으로 나누게 되어 값이 수학적으로 성립하지 않으므로 숨긴다"
+    }
+  },
+  "sql": "WITH active AS (\n  SELECT client_id, employee_count\n  FROM clients\n  WHERE CAST(contract_start AS DATE) <= DATE '{month_end}'\n    AND CAST(contract_end AS DATE) >= DATE '{month_start}'\n),\nreq AS (\n  SELECT r.request_id\n  FROM requests r\n  JOIN clients c ON c.client_id = r.client_id\n  WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n    AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n)\nSELECT\n  (SELECT COUNT(*) FROM req) AS numerator,\n  (SELECT COALESCE(SUM(employee_count), 0) FROM active) AS denominator",
+  "sources": [
+    "requests.request_date",
+    "requests.client_id",
+    "clients.client_id",
+    "clients.employee_count",
+    "clients.contract_start",
+    "clients.contract_end"
+  ],
+  "rejected": [
+    {
+      "name": "데이터 사전 그대로 (전체 신청 ÷ 전체 90곳 임직원)",
+      "reason": "계약이 끝났거나 시작 전인 고객사의 임직원까지 분모에 들어가 값이 낮게 나오고, 계약기간 밖 신청까지 분자에 섞인다",
+      "sql": "SELECT\n  (SELECT COUNT(*) FROM requests WHERE CAST(request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}') AS numerator,\n  (SELECT SUM(employee_count) FROM clients) AS denominator"
+    },
+    {
+      "name": "계약기간 밖 신청 포함",
+      "reason": "계약기간이 없는 신청은 계약 성과가 아니므로 제외한다 (2025-12 기준 382건 중 145건이 계약기간 밖)",
+      "sql": "WITH active AS (\n  SELECT client_id, employee_count FROM clients\n  WHERE CAST(contract_start AS DATE) <= DATE '{month_end}' AND CAST(contract_end AS DATE) >= DATE '{month_start}'\n)\nSELECT\n  (SELECT COUNT(*) FROM requests r WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}') AS numerator,\n  (SELECT SUM(employee_count) FROM active) AS denominator"
+    },
+    {
+      "name": "특강 제외 (심리상담 · 심리검사만)",
+      "reason": "이 시스템은 특강도 EAP 서비스로 포함해야 한다. 처음에는 심리 관련 업무와 거리가 멀다고 보아 뺐으나, 2026-11-28 포함으로 바꿨다",
+      "sql": "WITH active AS (\n  SELECT client_id, employee_count FROM clients\n  WHERE CAST(contract_start AS DATE) <= DATE '{month_end}' AND CAST(contract_end AS DATE) >= DATE '{month_start}'\n)\nSELECT\n  (SELECT COUNT(*) FROM requests r JOIN clients c ON c.client_id = r.client_id\n   WHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n     AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)\n     AND r.service_type IN ('심리상담', '심리검사')) AS numerator,\n  (SELECT SUM(employee_count) FROM active) AS denominator"
+    },
+    {
+      "name": "고객사별 이용률의 단순평균",
+      "reason": "임직원 수가 적은 고객사의 신청이 지표를 왜곡하므로, 고객사별 평균 대신 전체 합으로 나눈다",
+      "sql": "WITH active AS (\n  SELECT client_id, employee_count, CAST(contract_start AS DATE) AS cs, CAST(contract_end AS DATE) AS ce FROM clients\n  WHERE CAST(contract_start AS DATE) <= DATE '{month_end}' AND CAST(contract_end AS DATE) >= DATE '{month_start}'\n),\nper AS (\n  SELECT a.client_id, a.employee_count,\n    COUNT(r.request_id) FILTER (WHERE CAST(r.request_date AS DATE) BETWEEN a.cs AND a.ce) AS n\n  FROM active a\n  LEFT JOIN requests r ON r.client_id = a.client_id\n    AND CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n  GROUP BY a.client_id, a.employee_count\n)\nSELECT SUM(n * 1.0 / employee_count) AS numerator, COUNT(*) AS denominator FROM per"
+    },
+    {
+      "name": "clients 를 신청에 바로 조인해 임직원 수를 더함",
+      "reason": "데이터 사전이 경고한 실수 — 임직원 수가 신청 건수만큼 반복 합산되어 분모가 부풀고 값이 크게 작아진다",
+      "sql": "SELECT COUNT(*) AS numerator, SUM(c.employee_count) AS denominator\nFROM requests r JOIN clients c ON c.client_id = r.client_id\nWHERE CAST(r.request_date AS DATE) BETWEEN DATE '{month_start}' AND DATE '{month_end}'\n  AND CAST(r.request_date AS DATE) BETWEEN CAST(c.contract_start AS DATE) AND CAST(c.contract_end AS DATE)"
+    }
+  ],
+  "unanswerable": "몇 명이 이용했는지(이용자 수)는 답할 수 없다 — requests 에 임직원 식별자가 없어 한 사람이 여러 번 신청해도 구분되지 않는다. employee_count 는 월별 이력이 없는 값 하나라서, 그달의 실제 재직 인원 기준 이용률도 아니다.",
+  "decision": "2026-11-28 사용자 결정 — 분모: 계약 유효 고객사(기준월과 하루라도 겹침), 분자: 계약기간 안 신청, 서비스는 심리상담 · 심리검사 · 특강 모두(같은 날 특강 제외에서 포함으로 변경), 월은 request_date 기준, 전체 합으로 나눔, 월 값 그대로, 임직원 수는 employee_count 사용"
+}

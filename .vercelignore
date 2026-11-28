@@ -1,0 +1,9 @@
+tools/
+.claude/
+.mcp.json
+
+csv/
+telco.db
+telco.db.building
+data/company.db
+data/company_indexes.sql

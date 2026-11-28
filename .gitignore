@@ -1,0 +1,16 @@
+# 배포 · 실행 부산물
+.vercel/
+__pycache__/
+*.pyc
+.env
+.env.*
+
+# 개인 Claude Code 설정
+.claude/settings.local.json
+
+# 큰 DB · 원본 CSV (올리지 않는다)
+telco.db
+telco.db.building
+csv/
+data/company.db
+data/company_indexes.sql

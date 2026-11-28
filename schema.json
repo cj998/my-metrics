@@ -1,0 +1,247 @@
+{
+ "note": "한 줄이 무엇인지(grain)는 사람이 정한 것입니다. 조인하기 전에 반드시 봅니다.",
+ "tables": {
+  "clients": {
+   "grain": "고객사 1곳",
+   "rows": 90,
+   "columns": [
+    {
+     "name": "client_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "industry",
+     "type": "VARCHAR",
+     "values": [
+      "IT",
+      "공공",
+      "금융",
+      "유통",
+      "의료",
+      "제조"
+     ]
+    },
+    {
+     "name": "employee_count",
+     "type": "INTEGER"
+    },
+    {
+     "name": "region",
+     "type": "VARCHAR",
+     "values": [
+      "경기",
+      "기타",
+      "대구",
+      "부산",
+      "서울"
+     ]
+    },
+    {
+     "name": "contract_start",
+     "type": "DATE"
+    },
+    {
+     "name": "plan",
+     "type": "VARCHAR",
+     "values": [
+      "기본",
+      "표준",
+      "프리미엄"
+     ]
+    },
+    {
+     "name": "contract_end",
+     "type": "DATE"
+    }
+   ]
+  },
+  "counselors": {
+   "grain": "상담사 1명",
+   "rows": 35,
+   "columns": [
+    {
+     "name": "counselor_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "region",
+     "type": "VARCHAR",
+     "values": [
+      "경기",
+      "기타",
+      "대구",
+      "부산",
+      "서울"
+     ]
+    },
+    {
+     "name": "specialty",
+     "type": "VARCHAR",
+     "values": [
+      "가족",
+      "대인관계",
+      "우울·불안",
+      "조직적응",
+      "직무스트레스"
+     ]
+    }
+   ]
+  },
+  "requests": {
+   "grain": "임직원의 서비스 신청 1건",
+   "rows": 7420,
+   "columns": [
+    {
+     "name": "request_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "client_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "request_date",
+     "type": "DATE"
+    },
+    {
+     "name": "service_type",
+     "type": "VARCHAR",
+     "values": [
+      "심리검사",
+      "심리상담",
+      "특강"
+     ]
+    },
+    {
+     "name": "channel",
+     "type": "VARCHAR",
+     "values": [
+      "웹",
+      "전화",
+      "카카오톡"
+     ]
+    },
+    {
+     "name": "region",
+     "type": "VARCHAR",
+     "values": [
+      "경기",
+      "기타",
+      "대구",
+      "부산",
+      "서울"
+     ]
+    }
+   ]
+  },
+  "appointments": {
+   "grain": "상담 회차 1건 (신청 하나에 1~6회차)",
+   "rows": 18596,
+   "columns": [
+    {
+     "name": "appt_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "request_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "counselor_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "appt_date",
+     "type": "DATE"
+    },
+    {
+     "name": "session_no",
+     "type": "INTEGER"
+    },
+    {
+     "name": "status",
+     "type": "VARCHAR",
+     "values": [
+      "노쇼",
+      "완료",
+      "취소"
+     ]
+    },
+    {
+     "name": "minutes",
+     "type": "INTEGER"
+    }
+   ]
+  },
+  "satisfaction": {
+   "grain": "만족도 응답 1건 (완료 회차 중 응답한 일부, appt_id당 최대 1건)",
+   "rows": 9281,
+   "columns": [
+    {
+     "name": "appt_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "score",
+     "type": "INTEGER"
+    },
+    {
+     "name": "comment_category",
+     "type": "VARCHAR",
+     "values": [
+      "비용·절차",
+      "상담 내용",
+      "상담사",
+      "시간·일정"
+     ]
+    }
+   ]
+  },
+  "inquiries": {
+   "grain": "고객센터 문의 1건",
+   "rows": 8587,
+   "columns": [
+    {
+     "name": "inquiry_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "client_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "inquiry_date",
+     "type": "DATE"
+    },
+    {
+     "name": "channel",
+     "type": "VARCHAR",
+     "values": [
+      "전화",
+      "카카오톡"
+     ]
+    },
+    {
+     "name": "category",
+     "type": "VARCHAR",
+     "values": [
+      "기타",
+      "비밀 보장",
+      "비용·정산",
+      "상담사 변경",
+      "예약 변경",
+      "이용 방법"
+     ]
+    },
+    {
+     "name": "handle_minutes",
+     "type": "INTEGER"
+    },
+    {
+     "name": "resolved_first_contact",
+     "type": "INTEGER"
+    }
+   ]
+  }
+ }
+}
